@@ -66,8 +66,9 @@ class Tool(BaseModel):
         """Replace aliases with parameter names, unless `fn` may accept the arguments as they are."""
         accepted = accepted_keywords(self.fn)
         # Callables that take `**kwargs` (generated tools, `@validate_call`) rely on getting the alias.
-        if accepted is None or arguments.keys() <= accepted:
+        if accepted is None:
             return arguments
+        # Even accepted keyword names may be aliases for different parameters.
         names: dict[str, str] = {}
         for field_name, field in self.fn_metadata.arg_model.model_fields.items():
             # `func_metadata` prefixes a parameter that would shadow a `BaseModel` method, such as `schema`.
