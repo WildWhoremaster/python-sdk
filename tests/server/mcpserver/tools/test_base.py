@@ -128,6 +128,42 @@ async def test_each_argument_reaches_its_own_parameter_when_aliases_overlap_othe
 
 
 @pytest.mark.anyio
+async def test_each_argument_reaches_its_own_parameter_when_aliases_swap_names():
+    mcp = MCPServer(name="srv")
+
+    @mcp.tool()
+    def route(
+        origin: Annotated[str, Field(alias="target")],
+        target: Annotated[str, Field(alias="origin")],
+    ) -> str:
+        return f"{origin} -> {target}"
+
+    async with Client(mcp) as client:
+        result = await client.call_tool("route", {"target": "a", "origin": "b"})
+
+    assert result.content == [types.TextContent(text="a -> b")]
+
+
+class EchoReceiver:
+    __name__ = "echo"
+
+    def __call__(self, value: Annotated[str, Field(alias="self")]) -> str:
+        return value
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("fn", [EchoReceiver(), EchoReceiver().__call__])
+async def test_alias_matching_bound_receiver_reaches_the_parameter(fn: Callable[..., str]):
+    mcp = MCPServer(name="srv")
+    mcp.add_tool(fn, name="echo")
+
+    async with Client(mcp) as client:
+        result = await client.call_tool("echo", {"self": "hello"})
+
+    assert result.content == [types.TextContent(text="hello")]
+
+
+@pytest.mark.anyio
 async def test_resolver_takes_an_aliased_argument_by_its_alias():
     """SDK-defined: resolvers match arguments by their published name, while the tool gets its own parameter name."""
     mcp = MCPServer(name="srv")
